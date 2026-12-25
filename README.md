@@ -1,56 +1,41 @@
 # Contact Management System
 
-A console application that combines a doubly linked list, a hash table and string matching.
-
-## Features
-
-- Add contacts (name and phone number)
-- Search contacts by substring
-- Look up a contact by exact name
-- View contacts in forward and backward order
+A PostgreSQL script that combines a doubly linked list, a hash index and substring search.
 
 ## Requirements
 
-Node.js 14 or later. No dependencies.
+PostgreSQL 12 or later.
 
 ## Usage
 
 ```bash
-node contacts.js
+createdb contacts_db
+psql -d contacts_db -f contacts.sql
 ```
 
-```
-1) Add  2) Search  3) Lookup  4) Forward  5) Backward  0) Exit
-```
+The script drops and recreates the `contacts` table, then runs a demo.
+
+## Operations
+
+| Operation | Query |
+|---|---|
+| Add contact | `SELECT add_contact('Alice', '1234567890');` |
+| Search by keyword | `SELECT * FROM search_keyword('Al');` |
+| Search by exact name | `SELECT * FROM find_by_name('Alice');` |
+| View all (forward) | `SELECT * FROM contacts_forward;` |
+| View all (backward) | `SELECT * FROM contacts_backward;` |
 
 ## Design
 
-| Component | Role | Complexity |
-|---|---|---|
-| `DoublyLinkedList` | Keeps insertion order, traversed with `next` / `prev` | Append O(1), traversal O(n) |
-| `HashTable` | Maps a name to its list node (separate chaining, resizes at 75% load) | Lookup O(1) on average |
-| `contains` (KMP) | Substring matching | O(n + m) per name |
-| `ContactManager` | Validation, add, lookup, search | Add O(1) on average |
+- **Doubly linked list:** each row stores `prev_id` and `next_id`. The views walk the list with recursive queries.
+- **Hash table:** a hash index on `lower(name)`. On very small tables, PostgreSQL may choose a sequential scan instead.
+- **Substring search:** `contains_text` implements the naive algorithm.
 
 ## Rules
 
-- Names are case-insensitive and must be unique.
+- Names are case-insensitive and unique.
 - A phone number has 6 to 20 characters: digits, spaces or hyphens, with an optional leading `+`.
-
-## Use as a module
-
-```js
-const { ContactManager } = require("./contacts");
-
-const manager = new ContactManager();
-manager.add("Sara", "+212 6 11 22 33 44");
-manager.add("Amine", "0612345678");
-
-manager.lookup("sara");        // { name: "Sara", phone: "+212 6 11 22 33 44" }
-manager.search("mi");          // [{ name: "Amine", phone: "0612345678" }]
-[...manager.list.backward()];  // Amine, then Sara
-```
 
 ## Limitations
 
-Contacts are stored in memory only and are lost when the program exits. Editing and deleting are not supported.
+SQL has no interactive text menu: each menu option is a query. Editing and deleting are not supported; deleting a row would require relinking its neighbours.
